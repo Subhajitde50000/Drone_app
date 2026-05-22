@@ -1,98 +1,124 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+/**
+ * Home Screen - Main entry point for the AeroCommand app
+ * Displays drone status and quick actions
+ */
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState } from 'react';
+import { View, ScrollView, StyleSheet } from 'react-native';
+import { Colors, Spacing } from '@/constants';
+import { Header, Card, Button, Badge } from '@/components';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [droneStatus] = useState({
+    connected: false,
+    name: 'AeroCommand-001',
+    battery: 85,
+    signal: 'Strong',
+  });
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  return (
+    <View style={styles.container}>
+      <Header
+        title="AeroCommand"
+        subtitle="Drone Control System"
+        rightAction={{
+          icon: '⚙️',
+          onPress: () => console.log('Settings'),
+        }}
+      />
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Drone Status Card */}
+        <Card style={styles.statusCard}>
+          <View style={styles.statusHeader}>
+            <Badge
+              label={droneStatus.connected ? 'Connected' : 'Disconnected'}
+              variant={droneStatus.connected ? 'success' : 'warning'}
+            />
+          </View>
+          <View style={styles.statusInfo}>
+            <View style={styles.statusRow}>
+              <View style={styles.statusItem}>
+                <Badge label={`Battery: ${droneStatus.battery}%`} variant="info" />
+              </View>
+              <View style={styles.statusItem}>
+                <Badge label={`Signal: ${droneStatus.signal}`} variant="success" />
+              </View>
+            </View>
+          </View>
+        </Card>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Card>
+            <View style={styles.actionsGrid}>
+              <Button
+                title="Connect Drone"
+                onPress={() => console.log('Connect')}
+                variant="primary"
+                style={styles.actionButton}
+              />
+              <Button
+                title="Start Mission"
+                onPress={() => console.log('Mission')}
+                variant="primary"
+                style={styles.actionButton}
+              />
+              <Button
+                title="View Map"
+                onPress={() => console.log('Map')}
+                variant="secondary"
+                style={styles.actionButton}
+              />
+              <Button
+                title="Telemetry"
+                onPress={() => console.log('Telemetry')}
+                variant="secondary"
+                style={styles.actionButton}
+              />
+            </View>
+          </Card>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: Colors.semantic.background,
+  },
+  content: {
+    flex: 1,
+    padding: Spacing.md,
+  },
+  statusCard: {
+    marginBottom: Spacing.lg,
+  },
+  statusHeader: {
+    marginBottom: Spacing.md,
+  },
+  statusInfo: {
+    gap: Spacing.md,
+  },
+  statusRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: Spacing.md,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  statusItem: {
+    flex: 1,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  section: {
+    marginBottom: Spacing.lg,
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+    justifyContent: 'space-between',
+  },
+  actionButton: {
+    width: '48%',
   },
 });
