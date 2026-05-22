@@ -1,0 +1,829 @@
+﻿AEROCOMMAND
+Adaptive Drone Control App
+Complete Build Plan — Step-by-Step Development Guide
+About this document
+This document is the complete, step-by-step build plan for AeroCommand — a single mobile app that connects to three different drones and automatically adapts its interface for each mission type: agricultural surveying, post-disaster rescue, and fire brigade operations.
+For every part of the app, this plan explains: what it is, why it is needed, exactly how to build it, and what the expected result should be. The roadmap is broken into 4 phases over 12 months.
+3 drone types  •  4 build phases  •  12 months  •  1 unified app
+	
+
+Drone
+	Mission Purpose
+	Interface Theme
+	AgroScan
+	Precision agriculture: crop health, NDVI, soil moisture, spray missions
+	Green — natural, field-focused
+	RescueEye
+	Post-disaster rescue: thermal detection, survivor mapping, team coordination
+	Blue — calm, operational clarity
+	FireHawk
+	Fire brigade: fire front tracking, safe corridors, smoke analysis, HQ feed
+	Red — urgent, high-contrast
+	
+
+Version 1.0  |  May 2026  |  Confidential — Internal Use Only
+________________
+
+
+PART 0
+App Overview & Core Architecture
+What AeroCommand is, how it works, and how the pieces fit together
+	
+
+What is AeroCommand?
+AeroCommand is one mobile app that runs on Android and iOS tablets or phones. Its primary capability is auto-detection: when you connect a drone, the app reads a hardware identifier and immediately loads the correct interface, sensor panels, map overlays, and mission tools for that drone. The user never manually switches modes.
+The app is also a data collection platform. Every flight session is recorded, sensor readings are stored, and data syncs to a cloud backend when a network connection is available. It also works fully offline for field and disaster scenarios.
+
+
+Core Architecture — Three Layers
+The app is built in three horizontal layers that are always active regardless of which drone is connected:
+
+
+Layer
+	What it does
+	Connection Layer
+	Discovers the drone over Wi-Fi or radio, reads its hardware ID, and loads the matching drone profile from a config table. This happens automatically within 1 second of pairing.
+	Core Layer
+	Always-on panels shared by all three drones: live map with drone GPS, battery monitor, altitude and speed telemetry, geofence enforcement, return-to-home (RTH) button, and emergency stop.
+	Mission Layer
+	Drone-specific panels, map overlays, sensor dashboards, and control tools that load dynamically based on the detected drone. Each drone has its own module.
+	
+
+Auto-Detection Logic — Step by Step
+This is the most important feature of the app. Here is exactly how it works:
+
+
+1. The app opens and shows a waiting screen: 'Searching for drone...'
+2. The user turns on the drone. The drone broadcasts a Wi-Fi network or a MAVLink heartbeat over a radio link.
+3. The app connects to that network or radio link automatically.
+4. On the first data packet, the app reads a hardware serial prefix or a broadcast beacon value sent by the drone firmware.
+5. The app looks up this value in a local drone profile config file (JSON). Each profile maps to a drone type: AgroScan, RescueEye, or FireHawk.
+6. The app loads the matching UI module: color theme, sensor panel components, map overlay configurations, and available mission tools.
+7. The Core Layer (map, battery, safety) is always loaded underneath. The Mission Layer appears on top.
+8. If the drone ID is not recognised, the app shows a generic telemetry interface and asks the user to select the drone type manually.
+
+
+Technology Stack Summary
+Area
+	Technology
+	Why this choice
+	Mobile app framework
+	React Native + Expo
+	One codebase for Android and iOS. Expo simplifies builds and OTA updates.
+	Language
+	TypeScript
+	Type safety reduces bugs in complex sensor data parsing and UI switching logic.
+	Map engine
+	Mapbox GL Native (React Native SDK)
+	Offline tile support, custom overlays, smooth vector rendering — essential for field and disaster use.
+	Drone communication
+	MAVLink 2 over UDP/TCP or custom SDK
+	MAVLink is the open standard for drone telemetry. DJI SDK used if drones are DJI-based.
+	On-device AI
+	TensorFlow Lite
+	Runs thermal survivor detection and crop stress models locally with no network needed.
+	Local storage
+	SQLite via expo-sqlite
+	Reliable offline storage for flight logs, sensor readings, and queued cloud sync.
+	Backend API
+	python + FIst api
+	Fast to build, large ecosystem, easy WebSocket support for real-time feeds.
+	Database
+	PostgreSQL + PostGIS extension
+	PostGIS handles geospatial queries (field polygons, fire perimeters, GPS tracks) natively.
+	File storage
+	AWS S3 or compatible
+	Stores drone video recordings, thermal images, and photogrammetry outputs.
+	Authentication
+	Firebase Auth
+	Handles login, team accounts, and role-based access (e.g. pilot vs incident commander).
+	Web dashboard
+	React + Mapbox Web + Recharts
+	Command centre and farm office view of live drone data and mission archives.
+	________________
+
+
+PART 1
+Phase 1 — Foundation
+Core connection, map, telemetry, safety. Months 1 to 3.
+	
+
+Phase 1 delivers a working app that can connect to any drone, show it on a map, display telemetry, and provide safety controls. No mission-specific features yet — just the rock-solid foundation that everything else is built on.
+
+
+PHASE 1 GOAL: A pilot can connect a drone, watch it move on a live map, see battery and telemetry, and safely return it home or stop it in an emergency.
+	
+
+1.1  Project Setup & Repository Structure
+Why
+A well-organised codebase from day one saves weeks of confusion later. The three drone modules must be clearly separated so one developer can work on AgroScan without touching FireHawk's code.
+What to build
+* Expo + React Native project with TypeScript configured
+* Folder structure separating: core screens, drone modules (agro / rescue / fire), shared components, and config
+* ESLint, Prettier, and Husky pre-commit hooks for code quality
+* Git repository with branch strategy: main, dev, and feature/* branches
+* Environment config: development, staging, production
+How to build it — step by step
+9. Run: npx create-expo-app AeroCommand --template expo-template-blank-typescript
+10. Install core dependencies: @react-navigation/native, react-native-maps, expo-sqlite, axios, zustand (state management)
+11. Create this folder structure inside /src: /core (shared components, hooks, utils), /modules/agro, /modules/rescue, /modules/fire, /config (drone profiles JSON), /services (API, storage, drone comms)
+12. Set up .env files for API base URL, Mapbox token, and Firebase config
+13. Create a placeholder App.tsx that renders a 'Connecting...' screen — this is where the auto-detect flow will live
+Expected result
+A blank app that runs on a physical Android or iOS device. No drone features yet, but the structure is ready.
+
+
+1.2  Drone Connection & Auto-Detection
+Why
+This is the defining feature of the app. Without reliable auto-detection, operators would need to manually select the drone type every time — creating risk of using the wrong interface in an emergency.
+What to build
+* Wi-Fi discovery: scan for drone hotspot SSIDs and auto-connect
+* MAVLink heartbeat parser: read the first packets from the drone link
+* Drone profile config file (JSON) mapping hardware IDs to drone types
+* Profile loader: on ID match, trigger UI module load
+* Fallback screen: manual drone type selection if ID not recognised
+How to build it — step by step
+14. Create /config/droneProfiles.json with entries: { 'serialPrefix': 'AGRO-', 'type': 'agro', 'name': 'AgroScan', 'theme': 'green' } — one entry per drone serial prefix
+15. Install react-native-udp and build a MAVLink listener service in /services/mavlink.ts that opens a UDP socket on port 14550 (standard MAVLink port)
+16. Parse the MAVLink HEARTBEAT message (message ID 0). Extract the system ID and match it against the drone profiles config.
+17. On a match, dispatch a Zustand action: setDroneType('agro') — this triggers the UI module switch
+18. In App.tsx, watch the droneType state. Render <AgroModule />, <RescueModule />, or <FireModule /> based on its value. Render <ConnectingScreen /> when null.
+19. Build the ConnectingScreen with animated drone icon, 'Searching for drone...' text, and a manual override button that shows a drone type picker
+20. Test by connecting a laptop broadcasting fake MAVLink packets to a phone on the same Wi-Fi network
+Expected result
+When the phone is on the same Wi-Fi as the drone and the drone is powered on, the app transitions from the connecting screen to the correct module within 2 seconds.
+
+
+1.3  Core Map Module
+Why
+Every drone mission is spatially oriented. The map is the central display that pilots, farmers, rescue coordinators, and fire commanders all use. It must work offline — there is no reliable internet in remote fields, disaster zones, or active fire sites.
+What to build
+* Mapbox GL Native integration with vector tile rendering
+* Offline tile download for known mission areas before departure
+* Live drone position marker that updates from GPS telemetry
+* Flight path trail — a line drawn behind the drone showing where it has been
+* Map controls: zoom, center on drone, north-up / heading-up toggle
+* Satellite and terrain map style toggle
+How to build it — step by step
+21. Install: @rnmapbox/maps. Add Mapbox public token to .env. Add camera permissions to app.json.
+22. Create /core/components/BaseMap.tsx. Render a <MapboxGL.MapView> set to 'mapbox://styles/mapbox/satellite-streets-v12' as the default style.
+23. Add a <MapboxGL.Camera> component. Set its centerCoordinate to the drone's GPS [longitude, latitude] and animate to follow it as telemetry updates.
+24. Create a DroneMarker component: a <MapboxGL.PointAnnotation> at the drone's GPS position with a rotated arrow icon (rotation = drone heading from telemetry).
+25. Create a FlightPath component: a <MapboxGL.LineLayer> fed by a GeoJSON LineString feature. Every GPS update appends a coordinate to this line.
+26. Build offline support: use MapboxGL.offlineManager to let the user download a tile region before the mission. Show download progress as a percentage. Store tile packs in the device's documents directory.
+27. Store the last known drone GPS position in SQLite so the map opens centred on the last mission location even when offline.
+Expected result
+A smooth satellite map with the drone's live position marker, updating in real time from telemetry, with a trail of where it has been. Works with no internet connection after tile download.
+
+
+1.4  Telemetry Panel
+Why
+Pilots need instant access to battery level, altitude, speed, GPS signal, and flight mode. These are safety-critical readings that must be visible at all times regardless of which drone module is active.
+What to build
+* Persistent bottom panel on all screens with: battery %, altitude (m), speed (m/s), GPS fix quality, flight mode label, signal strength
+* Color-coded battery warning: green above 40%, amber 20-40%, red below 20%
+* All values parsed from MAVLink SYS_STATUS, GLOBAL_POSITION_INT, VFR_HUD messages
+* Data update rate: 10 Hz (10 times per second)
+How to build it — step by step
+28. In the MAVLink listener service, add parsers for message IDs: 1 (SYS_STATUS — battery), 33 (GLOBAL_POSITION_INT — GPS lat/lon/alt), 74 (VFR_HUD — speed, heading), 0 (HEARTBEAT — flight mode).
+29. Store parsed telemetry in a Zustand store: useTelemetryStore. Fields: battery, altitude, groundspeed, gpsFixType, flightMode, heading, signalStrength.
+30. Create /core/components/TelemetryBar.tsx. Render a row of metric cards at the bottom of the screen. Subscribe to useTelemetryStore.
+31. Apply conditional colors: battery card background turns amber at 20% and red at 10%. Add a pulsing animation on red.
+32. Include a small GPS dot icon that is green for 3D fix, amber for 2D fix, and red for no fix.
+33. Render TelemetryBar inside each module screen (Agro, Rescue, Fire) as a fixed bottom component.
+Expected result
+A telemetry bar always visible at the bottom of the screen, updating 10 times per second, that clearly communicates the drone's health status to the pilot.
+
+
+1.5  Safety Controls Panel
+Why
+In agricultural, rescue, and fire scenarios, the ability to safely recover or stop a drone is non-negotiable. A single misread command or lost signal can mean a lost drone or, worse, injury. These controls must be unmissable and always reachable.
+What to build
+* Return to Home (RTH) button — large, clearly labelled, always accessible
+* Emergency Stop button — disarms the drone motors immediately
+* Hold Position button — drone hovers in place
+* Confirmation dialog for RTH and Emergency Stop (prevent accidental taps)
+* Geofence configuration — draw a boundary on the map the drone cannot cross
+* Low battery auto-RTH trigger — configurable threshold, default 15%
+How to build it — step by step
+34. Create /core/components/SafetyPanel.tsx. Render three buttons: RETURN HOME (blue), HOLD (gray), EMERGENCY STOP (red). Fix this panel to the top-right of the screen in all modules.
+35. RTH button: on tap, show a confirmation modal ('Return drone to home point?'). On confirm, send MAVLink command CMD_NAV_RETURN_TO_LAUNCH (message 20) via the MAVLink sender service.
+36. Emergency Stop: on tap, show confirmation ('This will stop motors immediately. Only use in emergency.'). On confirm, send MAVLink COMMAND_LONG with command 400 (COMPONENT_ARM_DISARM) with param1 = 0 (disarm).
+37. Build geofence UI: in the map, allow the user to tap corners of a polygon. Store the polygon in SQLite. On each GPS update, check if the drone is outside the polygon using Turf.js booleanPointInPolygon. If outside, trigger auto-RTH.
+38. Monitor battery from useTelemetryStore. When battery drops below the configured threshold, show an alert and auto-send RTH command if the user does not respond within 10 seconds.
+Expected result
+Safety controls are always visible and one tap (plus confirmation) away. The drone automatically returns home when the battery is critically low or it crosses the geofence boundary.
+
+
+1.6  Local Data Logging
+Why
+Every flight must be recorded. Agricultural clients need field data history. Rescue teams need incident records. Fire brigades need post-incident reports. Data is also needed for cloud sync when the network becomes available.
+What to build
+* SQLite database schema for: sessions, telemetry_logs, gps_tracks, sensor_readings
+* Automatic session start on drone connection, session end on disconnect
+* GPS track logged every 2 seconds
+* Sensor readings logged at 1 Hz
+* Session list screen: browse past flights with date, duration, drone type, and map thumbnail
+How to build it — step by step
+39. Install expo-sqlite. Create /services/database.ts. On app start, run CREATE TABLE IF NOT EXISTS for: sessions (id, drone_type, start_time, end_time, notes), gps_tracks (session_id, timestamp, lat, lon, alt, heading), sensor_readings (session_id, timestamp, sensor_type, value, unit).
+40. When drone connects, INSERT a new session row. Store the returned session ID in Zustand state.
+41. Set up a 2-second interval that INSERTs the current GPS telemetry into gps_tracks using the active session ID.
+42. Set up a 1-second interval that INSERTs current sensor readings (which sensors depend on the drone module — NDVI for agro, thermal for rescue/fire).
+43. When drone disconnects, UPDATE the session row with end_time.
+44. Build a SessionListScreen: query all sessions ORDER BY start_time DESC, render as a list with date, drone name, and duration. Tap a session to view the GPS track replayed on the map.
+Expected result
+Every flight is automatically recorded. The pilot can review any past flight, see the GPS track on the map, and browse sensor readings from that session.
+________________
+
+
+PART 2
+Phase 2 — Drone Mission Interfaces
+AgroScan, RescueEye, and FireHawk module builds. Months 4 to 6.
+	
+
+Phase 2 builds the three mission-specific modules. Each one is a self-contained set of screens, map overlays, sensor panels, and mission tools. These modules share the Phase 1 foundation (map, telemetry, safety) but add everything that makes each drone uniquely useful for its mission.
+
+
+PHASE 2 GOAL: Each drone's full operational interface is complete. A farmer can run a field scan. A rescue team can detect survivors. A fire brigade can track a fire front.
+	
+
+MODULE 1 — AGROSCAN  (Agricultural Drone)
+	
+
+2.1  NDVI Crop Health Map Overlay
+Why
+NDVI (Normalized Difference Vegetation Index) is the primary tool in precision agriculture. It tells the farmer which parts of their field are healthy (high NDVI, shown green) and which are stressed or diseased (low NDVI, shown red). Without this overlay, the drone footage is just video — the farmer cannot act on it.
+What to build
+* Parse NDVI values from the drone's multispectral camera feed or a separate NDVI sensor stream
+* Render an NDVI heatmap layer on the Mapbox map over the field area being scanned
+* Color scale: red (NDVI < 0.2) → yellow (0.4) → green (> 0.6)
+* Zone alerts: automatically highlight areas below a configurable NDVI threshold
+* NDVI legend visible on map screen
+How to build it — step by step
+45. The drone sends NDVI readings as MAVLink NAMED_VALUE_FLOAT messages with a name of 'NDVI'. Parse these in the AgroScan module's sensor service.
+46. As the drone flies over the field, collect (lat, lon, ndvi_value) triplets. Store them in memory as a GeoJSON FeatureCollection of points, and simultaneously insert into the sensor_readings table in SQLite.
+47. Use Turf.js isolines or a simple inverse-distance weighting interpolation to convert the scattered point readings into a grid, then a GeoJSON Polygon FeatureCollection with NDVI-value properties.
+48. Add a <MapboxGL.FillLayer> to the BaseMap that reads this FeatureCollection. Use Mapbox FIst apiions for fill-color: ['interpolate', ['linear'], ['get', 'ndvi'], 0.2, '#C0392B', 0.4, '#F39C12', 0.6, '#27AE60'].
+49. Add a threshold control in the AgroScan sidebar. When NDVI drops below threshold, the corresponding polygon flashes amber and a notification badge appears.
+50. Render a color legend (red→yellow→green with NDVI values) as an overlay card on the bottom-left of the map.
+Expected result
+As the drone flies over a field, a colour-coded NDVI map builds in real time on the screen. Areas of crop stress are immediately visible as red or yellow zones.
+
+
+2.2  Soil Moisture & Irrigation Tools
+Why
+Over-watering wastes water and damages crops. Under-watering reduces yield. With real-time soil moisture data from the drone's sensors, the farmer can make precise irrigation decisions for specific zones rather than watering the entire field uniformly.
+What to build
+* Soil moisture sensor reading panel: current value (%) per zone, historical trend chart
+* Irrigation zone drawing tool: tap corners on the map to define irrigation zones
+* Per-zone moisture threshold: trigger alert when a zone drops below threshold
+* Irrigation schedule export: generate a zone-by-zone watering recommendation as a PDF-ready report
+How to build it — step by step
+51. Parse MAVLink NAMED_VALUE_FLOAT messages with name 'SOIL_MOIST'. Associate each reading with GPS coordinates (same pattern as NDVI).
+52. In the AgroScan module sidebar, add a 'Zones' tab. Allow the user to draw polygons on the map by tapping points. Store zone polygons in SQLite: zones (id, session_id, name, polygon_geojson).
+53. For each active zone, compute the average soil moisture of all readings whose GPS point falls inside the zone polygon (use Turf.js booleanPointInPolygon).
+54. Display zone cards in the sidebar: zone name, average moisture %, a small sparkline chart of the last 10 readings, and a moisture status badge.
+55. Add a moisture threshold input per zone. When average drops below threshold, add the zone to an alerts list and highlight it on the map with an amber fill.
+Expected result
+The farmer can define field zones, see real-time moisture levels per zone, and receive alerts for zones that need irrigation. The data is also stored for historical comparison.
+
+
+2.3  Spray & Seed Mission Planning
+Why
+Agricultural drones can carry spray tanks (for pesticides or fertiliser) or seeders. To use these effectively, the pilot needs to pre-plan a coverage grid flight path that ensures the drone covers every part of the target area with no gaps or double-coverage.
+What to build
+* Field boundary drawing: tap to define the field perimeter on the map
+* Coverage grid generator: automatically compute a lawnmower flight path inside the boundary at a configurable row spacing
+* Waypoint list: ordered list of GPS waypoints that form the grid path
+* Mission upload: send the waypoint list to the drone as MAVLink MISSION_ITEM messages
+* Live mission progress: show which waypoint the drone is currently flying to
+How to build it — step by step
+56. Build a FieldBoundaryDrawer component: the user taps on the map to place polygon vertices. A floating 'Done' button closes the polygon and saves it.
+57. Implement a grid generator function in /modules/agro/utils/gridGenerator.ts: take a GeoJSON Polygon and a row spacing (metres). Use Turf.js bboxPolygon and lineIntersects to generate horizontal rows at the given spacing inside the boundary. Convert to a zigzag waypoint list.
+58. Display the generated waypoints as numbered markers on the map with lines connecting them, forming the grid pattern.
+59. Add 'Upload Mission' button. Send MAVLink MISSION_COUNT message first, then send each waypoint as a MISSION_ITEM_INT message (message ID 73). Wait for MISSION_REQUEST acknowledgement between each item.
+60. Listen for MISSION_CURRENT messages from the drone which report the active waypoint index. Highlight the current waypoint marker in blue on the map.
+61. Show a mission progress bar: current waypoint / total waypoints. Estimate time remaining based on groundspeed.
+Expected result
+The pilot draws the field boundary, the app generates the optimal grid path, and with one tap the mission uploads to the drone and begins. Progress is visible on the map in real time.
+
+
+MODULE 2 — RESCUEEYE  (Post-Disaster Rescue Drone)
+	
+
+2.4  Live Camera Feed with Thermal View
+Why
+In a disaster search-and-rescue scenario, the camera is the primary tool. The rescue team needs to see both the standard RGB feed (for navigating terrain) and the thermal infrared feed (for detecting body heat through rubble, smoke, or darkness). Switching between them must be instant.
+What to build
+* Full-screen camera feed streamed from the drone to the app via WebRTC or RTSP
+* RGB / Thermal toggle button on the feed screen
+* Picture-in-picture mode: thermal feed in a small overlay on the RGB feed
+* Tap-to-pause and video recording controls
+* Timestamp and GPS coordinates overlaid on the feed
+How to build it — step by step
+62. The drone streams video via RTSP (Real-Time Streaming Protocol). Install react-native-vlc-media-player or react-native-video with RTSP support. Configure the stream URL (typically rtsp://192.168.1.1:554/video) in the RescueEye drone profile.
+63. For thermal: the drone has a separate RTSP stream URL for the thermal camera. Store both URLs in the drone profile config.
+64. Build a CameraScreen component with a full-screen video player and overlay controls (semi-transparent panel at bottom). Add a toggle button that switches the main stream between RGB and thermal URLs.
+65. For picture-in-picture: render a second smaller VideoPlayer in the corner showing the alternate stream when PiP mode is active.
+66. Overlay the current GPS coordinates and timestamp as Text components positioned absolutely over the video. These values come from useTelemetryStore.
+67. Add a Record button that saves the stream to local storage using expo-av's recording capabilities.
+Expected result
+The rescue team sees a live, smooth video feed from the drone. They can switch between RGB and thermal views instantly, see the GPS position on-screen, and record the footage for incident documentation.
+
+
+2.5  AI Thermal Survivor Detection
+Why
+A human analyst watching a thermal feed can miss survivors, especially during long searches when fatigue sets in. An on-device AI model that automatically highlights human heat signatures removes this risk and accelerates rescue operations.
+What to build
+* TensorFlow Lite model that classifies thermal image regions as 'human' or 'background'
+* Real-time bounding box overlay on the thermal feed when a human signature is detected
+* Automatic alert: sound, vibration, and notification badge when detection confidence is above 70%
+* Survivor pin: user taps the bounding box to place a GPS pin that is shared with the ground team
+How to build it — step by step
+68. Train or obtain a TensorFlow Lite object detection model (MobileNet SSD or similar) fine-tuned on thermal human images. Export as a .tflite file and place it in /assets/models/thermal_detector.tflite.
+69. Install react-native-fast-tflite. Load the model on RescueEye module mount: const model = await loadTensorflowModel(require('../assets/models/thermal_detector.tflite')).
+70. Capture frames from the thermal video feed at 5 Hz. Convert each frame to a tensor (resize to 300x300, normalise pixel values). Run model.run([inputTensor]) to get detection results.
+71. Filter detections by class 'person' and confidence > 0.7. For each detection, draw a bounding box overlay on the camera feed using an absolute-positioned View.
+72. On first detection in a session: play an alert sound (expo-av), trigger Vibration.vibrate([0, 500, 200, 500]), and show a dismissible banner: 'Possible survivor detected — tap to mark location'.
+73. When the user taps the banner or bounding box, INSERT a survivor_pins record into SQLite: (session_id, timestamp, lat, lon, confidence, notes). Also share via the team coordination layer.
+Expected result
+The app automatically alerts the rescue team when a human heat signature is detected in the thermal feed. The team can mark the location with one tap and share it with ground crews.
+
+
+2.6  Ground Team Coordination Map
+Why
+In a rescue operation, ground teams and drone operators need to see each other's positions to coordinate search grids efficiently and avoid sending teams to areas already cleared by the drone.
+What to build
+* Real-time team member location markers on the map (updated via the backend WebSocket)
+* Search grid overlay: divide the search area into numbered cells, mark cells as 'searched' or 'pending'
+* Survivor pin sharing: pins dropped in the app appear instantly on all team members' maps and on the web dashboard
+* Text messaging between team members within the app
+How to build it — step by step
+74. Each team member's mobile device (running the app) sends its GPS position to the backend WebSocket every 5 seconds: { type: 'team_position', userId, lat, lon, name }.
+75. The backend broadcasts all team positions to all connected clients in the same incident session.
+76. In the RescueEye map, render a TeamMembersLayer: a <MapboxGL.SymbolLayer> with a person icon and name label for each connected team member's position.
+77. Search grid: the incident commander draws the search area boundary. The app divides it into a grid of configurable cell size (e.g. 50m x 50m). Each cell is stored with a status (pending/searching/complete).
+78. When the drone flies over a cell, automatically mark it as 'searched'. The commander can also manually tap cells to update status.
+79. Survivor pins: when created, send to the backend. Backend broadcasts to all team WebSocket connections. Render pins as star markers on all connected devices.
+Expected result
+All team members see each other on the same map, can see the search progress across the grid, and receive survivor pin alerts in real time. Coordination happens through the map, not radio calls.
+
+
+MODULE 3 — FIREHAWK  (Fire Brigade Drone)
+	
+
+2.7  Live Fire Perimeter Tracking
+Why
+Knowing where the fire is and where it is moving is the most critical piece of information for a fire brigade. A commander who does not know the current fire boundary cannot safely deploy crews. The drone provides a real-time aerial view that no ground team can match.
+What to build
+* Thermal + RGB camera fusion: display both feeds and use thermal for fire detection
+* Fire perimeter polygon drawn on the map updated every 60 seconds
+* Fire spread direction indicator: arrow showing predicted spread based on wind data
+* Wind speed and direction overlay on the map
+* Historical fire perimeter layers (previous snapshots) so commander can see spread over time
+How to build it — step by step
+80. Parse GPS-tagged thermal readings from the drone. Pixels above a brightness threshold (corresponding to fire temperature) are classified as fire. Associate each fire pixel with its GPS footprint based on drone altitude, camera FOV, and gimbal angle.
+81. Collect fire GPS points and compute a convex hull polygon using Turf.js convex. Store this polygon as the current fire perimeter in SQLite.
+82. Every 60 seconds, save the current perimeter as a historical snapshot. Render older snapshots as increasingly faded/transparent polygons on the map so the spread is visible.
+83. Parse wind data from the drone's weather sensor or an onboard anemometer (NAMED_VALUE_FLOAT with name 'WIND_SPD' and 'WIND_DIR'). Display as an arrow layer on the map pointing in the wind direction.
+84. Compute fire spread prediction: project the current perimeter polygon in the wind direction by a configurable distance. Render this as a dashed amber polygon ('Predicted spread zone').
+Expected result
+The incident commander sees the live fire perimeter on the map, can see how it has grown over the last hour, and sees a predicted spread zone based on wind conditions.
+
+
+2.8  Safe Corridor Routing for Crews
+Why
+Fire crews need safe entry and exit routes. A crew entering an area that becomes surrounded by fire is in mortal danger. The app must compute and display routes that are currently clear of fire and flag when a corridor is becoming threatened.
+What to build
+* Safe zone overlay: areas more than a configurable distance from the fire perimeter highlighted in green
+* Corridor route: a line from the staging area to the target location that avoids fire areas
+* Corridor threat alert: if the fire perimeter grows to within 200m of an active corridor, trigger a red alert
+* Crew position markers on the map (from team coordination layer)
+How to build it — step by step
+85. Using the current fire perimeter polygon, use Turf.js buffer to create a danger zone polygon (fire perimeter expanded by a configurable safety margin, e.g. 300m).
+86. Render the danger zone as a red semi-transparent fill on the map. The area outside it is the safe zone, rendered in green at lower opacity.
+87. For corridor routing: implement a simple grid-based pathfinding (A* algorithm) on the map. The grid cells that overlap with the danger zone are marked as blocked. Find the shortest path from the crew's current position to the target.
+88. Render the corridor as a bright green line on the map with direction arrows. Label it 'Safe corridor — last verified [time]'.
+89. Every 60 seconds (when the fire perimeter updates), re-check whether active corridors intersect with the updated danger zone. If they do, send a push notification and on-screen alert to all connected devices.
+Expected result
+Fire crews can see exactly which areas are safe, which routes to take to enter the fire zone, and receive immediate alerts if a route becomes threatened.
+
+
+2.9  Incident Commander Live Feed
+Why
+The incident commander may be at a command vehicle or even at headquarters, not on the drone. They need to see the drone's live video, the fire map, and team positions without being physically present. This requires streaming the drone data securely to a web dashboard.
+What to build
+* WebRTC video relay: drone video streamed from the app to the backend, then to the web dashboard
+* Live map data API: fire perimeter, team positions, and safe corridors pushed to the web dashboard via WebSocket
+* Incident commander web dashboard: video feed + map in split view
+* Two-way voice communication channel between the drone operator and the commander
+How to build it — step by step
+90. Set up a WebRTC media server on the backend (e.g. mediasoup or Pion). The app acts as a WebRTC publisher: it relays the drone's RTSP stream to the media server using FFmpeg transcoding on the backend, or by re-streaming directly from the app.
+91. The web dashboard subscribes to the WebRTC stream as a viewer. Display the video in a <video> HTML element.
+92. The backend maintains a WebSocket channel for the current incident. The app pushes fire perimeter GeoJSON, team positions, and corridor data every 30 seconds. The web dashboard receives and renders these on a Mapbox web map.
+93. Build the incident commander web dashboard in React: split-screen layout with video on the left, live map on the right, team list and alerts panel below.
+94. For two-way audio: use WebRTC audio channels. The app captures microphone audio and sends it as an audio track. The web dashboard does the same.
+Expected result
+The incident commander at HQ sees the live drone video, the live fire map, and team positions in real time. They can communicate with the drone operator via the app.
+________________
+
+
+PART 3
+Phase 3 — Intelligence & Cloud
+AI models, cloud backend, web dashboard, offline sync, reports. Months 7 to 9.
+	
+
+Phase 3 adds the intelligence and connectivity layers. The on-device AI models for crop stress and thermal detection are refined, the cloud backend is built out, the web dashboard is completed, and offline data sync is made robust.
+
+
+PHASE 3 GOAL: Data from every flight is archived in the cloud, accessible from the web, and can be exported as professional reports.
+	
+
+3.1  Cloud Backend — API & Database
+Why
+Without a backend, every drone's data is trapped on a single device. A cloud backend enables team collaboration, data archiving, multi-device access, and report generation. It is also needed for the web dashboard and real-time team coordination.
+What to build
+* python + FIst api REST API with endpoints for: sessions, missions, sensor data, team members, and reports
+* PostgreSQL database with PostGIS extension for geospatial data storage
+* WebSocket server for real-time data push to the web dashboard and team devices
+* AWS S3 integration for storing video recordings and thermal images
+* Firebase Authentication integration for user identity and role management
+How to build it — step by step
+95. Create a new python project: npm init -y, install FIst api, pg (PostgreSQL client), socket.io, aws-sdk, firebase-admin, dotenv.
+96. Design the PostgreSQL schema: organisations, users, sessions, gps_tracks, sensor_readings, missions, waypoints, survivor_pins, fire_perimeters, field_zones. Add PostGIS geometry columns to gps_tracks, field_zones, and fire_perimeters.
+97. Build REST endpoints: POST /sessions (create), GET /sessions/:id (retrieve with all related data), POST /sessions/:id/sensor-readings (batch insert), GET /sessions/:id/export (generate export package).
+98. Build WebSocket events: join-incident, leave-incident, team-position-update, survivor-pin-created, fire-perimeter-update. Use socket.io rooms to scope events to a specific incident session.
+99. Implement sync logic: when the mobile app reconnects to the internet, it calls POST /sync with all SQLite records created offline since the last successful sync. The API deduplicates by timestamp + session_id.
+100. Deploy to AWS EC2 or a managed service (Render, Railway). Set up PostgreSQL on AWS RDS with PostGIS enabled. Configure environment variables for all secrets.
+Expected result
+A running cloud API that the mobile app syncs to, the web dashboard reads from, and team devices communicate through. All flight data is stored in the cloud with geospatial query support.
+
+
+3.2  Web Dashboard
+Why
+Farm owners, rescue coordinators, and fire brigade commanders need to access mission data from a computer browser, not just the mobile app. The web dashboard is the reporting and review interface for stakeholders who are not operating the drone directly.
+What to build
+* Mission archive: browse all past sessions with date, drone type, duration, and map preview
+* Session detail view: GPS track replay, sensor data charts, and exported data download
+* Live monitoring view: real-time drone position, telemetry, and sensor readings for active missions
+* Team management: invite team members, assign roles (pilot, analyst, commander)
+* Report generator: create PDF reports for completed missions
+How to build it — step by step
+101. Create a React + Vite project. Install: react-router-dom, @rnmapbox/maps (web), recharts, firebase, socket.io-client, axios.
+102. Build authentication flow: Firebase login screen, user profile, organisation selection. Protect all routes with a RequireAuth wrapper.
+103. Build the mission archive page: fetch GET /sessions from the API, render as a sortable table with date, drone type, duration, and a miniature Mapbox map preview of the GPS track.
+104. Build the session detail page: Mapbox map with GPS track replay (play button animates the drone marker along the track), Recharts line charts for sensor readings over time.
+105. Build the live monitoring page: connect to the backend WebSocket, subscribe to active session events. Render live telemetry values, drone position on map, and incoming sensor readings.
+Expected result
+A complete web application where any authorised team member can log in, review past missions, watch live drone sessions, and download data. Accessible from any browser on any computer.
+
+
+3.3  Automated Report Generation
+Why
+After a mission, stakeholders need a professional document. The farmer needs a field health report. The rescue team needs an incident record. The fire brigade needs a post-incident analysis. Generating these manually would take hours — the app should do it automatically.
+What to build
+* Agricultural report: field boundary map, NDVI heatmap image, zone-by-zone moisture summary, irrigation recommendations, comparison with previous scan
+* Rescue incident report: search area map, GPS track, survivor pins with coordinates and timestamps, thermal screenshots
+* Fire incident report: fire perimeter progression maps (one per hour), spread analysis, wind data, crew deployment summary
+* Export as PDF, shareable via link or email
+How to build it — step by step
+106. On the backend, install puppeteer (headless Chrome for PDF generation). Create a report template for each drone type as an HTML file.
+107. The GET /sessions/:id/report endpoint: fetch all session data, render the HTML template with the data injected, use puppeteer to convert to PDF, upload to S3, return the S3 URL.
+108. For map images in reports: use Mapbox Static Images API to generate PNG screenshots of the GPS track, NDVI overlay, or fire perimeter at a given map style and bounding box.
+109. In the web dashboard, add a 'Generate Report' button on the session detail page. Show a loading spinner while puppeteer runs. Display a download link when done.
+110. In the mobile app, add a 'Share Report' button in the session list. Fetch the report URL from the API and open it in the device's browser or share sheet.
+Expected result
+With one tap, a professional PDF report is generated for any completed mission and available for download or sharing within 30 seconds.
+
+
+3.4  Robust Offline Sync
+Why
+Drones operate in places with no connectivity: remote farms, disaster zones with damaged infrastructure, active fire perimeters. The app must work completely offline and sync everything to the cloud the moment a connection becomes available, without the user doing anything.
+What to build
+* Sync queue: all records created while offline are added to a local queue in SQLite
+* Background sync: when a network connection is detected, automatically process the queue
+* Conflict resolution: handle cases where the same session is updated from multiple devices
+* Sync status indicator: always show the user how many records are pending sync
+How to build it — step by step
+111. Add a sync_queue table to SQLite: (id, endpoint, method, payload_json, created_at, attempts, last_error). Every API call that fails due to no network adds a row to this table instead.
+112. Install @react-native-community/netinfo. On every network state change, if the state transitions to 'connected', trigger the sync queue processor.
+113. The sync queue processor: SELECT all rows from sync_queue ORDER BY created_at. For each row, make the HTTP request. On success, DELETE the row. On failure, increment attempts, store the error, and skip. After 5 attempts, flag the row as 'failed' for manual review.
+114. For conflict resolution: every record has a device_id (generated once per app install) and a created_at timestamp. The server uses UPSERT with ON CONFLICT DO UPDATE WHERE server_record.updated_at < excluded.updated_at to keep the most recent version.
+115. Add a sync status icon to the app header: a cloud icon with a number badge showing pending queue items. Green when fully synced, amber when items are pending, red when items have failed.
+Expected result
+The app works completely offline for hours or days. When connectivity returns, all data syncs automatically in the background. The pilot never needs to think about syncing.
+________________
+
+
+PART 4
+Phase 4 — Advanced Features & Scale
+Multi-drone, 3D terrain, fire prediction, integrations, field testing. Months 10 to 12.
+	
+
+Phase 4 adds the advanced capabilities that differentiate AeroCommand from basic drone control apps. These features are built on the stable foundation of Phases 1 through 3 and require real-world testing with all three drone types.
+
+
+PHASE 4 GOAL: Multi-drone operations are possible. Fire spread is predicted. The app integrates with external systems. Field testing with real drones is complete.
+	
+
+4.1  Multi-Drone Coordination
+Why
+A single drone cannot cover a large disaster zone or farm quickly enough. Coordinating multiple drones of the same type dramatically increases coverage and effectiveness. For rescue: three drones can divide a search area into thirds. For agriculture: multiple drones can spray a large field in parallel.
+What to build
+* Multi-drone connection: connect up to 4 drones simultaneously to one instance of the app (using multiple MAVLink system IDs)
+* Drone switcher UI: tabs or a sidebar to switch the active control panel between connected drones
+* Coverage assignment: divide a mission area into sectors and assign one drone per sector
+* Unified map view: all connected drones visible on the same map simultaneously
+How to build it — step by step
+116. MAVLink supports multiple systems on the same link. Each drone has a unique system ID (1-255) in the HEARTBEAT message. Modify the MAVLink listener to track all active system IDs and maintain a separate telemetry store per system ID.
+117. Update Zustand state: change from a single drone state to a drones map: Record<systemId, DroneState>. Update all telemetry consumers to accept a systemId parameter.
+118. Build a DroneSelector component in the app header: show a small card per connected drone with its name, battery, and status. Tap to make it the active drone (controls apply to the active drone).
+119. Update the map to render a DroneMarker for each connected drone simultaneously, each in a different colour.
+120. For sector assignment: when a mission area is defined, divide it into N polygons using Turf.js (e.g. horizontal bands). Assign each polygon to a drone system ID. Generate a separate waypoint grid for each drone's assigned sector. Upload each grid to its respective drone.
+Expected result
+Up to 4 drones can be connected and controlled from the same app. The map shows all of them simultaneously. Each drone flies its assigned sector independently.
+
+
+4.2  3D Terrain Model from Photogrammetry
+Why
+In disaster scenarios, understanding the 3D shape of collapsed buildings or landslides helps rescue teams plan their approach. Photogrammetry — reconstructing a 3D model from drone photos — gives rescue teams a spatial understanding that flat satellite maps cannot provide.
+What to build
+* Photogrammetry scan mission: a dense grid flight path that ensures 75% photo overlap in all directions
+* Photo collection: automatically capture geo-tagged photos at each waypoint
+* 3D model generation: upload photos to a cloud processing service (e.g. OpenDroneMap)
+* 3D model viewer in the app: view the resulting point cloud or mesh
+How to build it — step by step
+121. Photogrammetry requires a special flight pattern: a grid with 75% forward overlap and 60% side overlap. Build a PhotogrammetryGridGenerator that computes this tighter grid based on drone altitude and camera FOV.
+122. At each waypoint, send a MAVLink command to trigger the camera shutter (DO_DIGICAM_CONTROL, message 203). Ensure the drone pauses for 2 seconds at each waypoint to allow the camera to capture a sharp image.
+123. Photos are stored on the drone's SD card. After the mission, the user connects the drone or SD card via USB. Build a PhotoImporter screen that reads the photo directory and uploads images to S3 with their EXIF GPS metadata.
+124. Trigger an OpenDroneMap (ODM) processing job via the ODM REST API using the uploaded photo set. Poll for job completion. When done, download the resulting point cloud (.LAS file) or 3D mesh.
+125. Display the 3D point cloud in the app using Three.js (react-three-fiber for React Native) or a Mapbox custom layer. Allow rotation and zoom.
+Expected result
+After a photogrammetry scan, the rescue team can view a 3D model of the disaster site, helping them understand the terrain and plan safe access routes.
+
+
+4.3  Fire Spread Prediction Model
+Why
+Fire behaviour prediction gives the fire brigade minutes or hours of advance warning about where the fire will spread. This is the difference between a successful defensive line and a firefighter being cut off. The prediction uses real wind data, terrain slope, and fuel type.
+What to build
+* Fire spread model: implement the Rothermel fire spread model or a simplified version using wind speed, wind direction, slope, and fuel type
+* Fuel type map: load a pre-existing fuel type raster layer for the region
+* Terrain slope: derive from a digital elevation model (DEM) tile
+* Predicted perimeter: show the modelled fire boundary at 30, 60, and 120 minutes
+How to build it — step by step
+126. On the backend, set up a Python service (Flask) that implements the Rothermel surface fire spread model. Inputs: current fire perimeter GeoJSON, wind speed (m/s), wind direction (degrees), fuel model code, slope (degrees).
+127. Download SRTM digital elevation model tiles for the operational region. Store on the backend. When a fire perimeter is received, compute the average slope of the terrain in the predicted spread direction.
+128. The prediction API endpoint: POST /fire/predict with { perimeter, windSpeed, windDir, fuelModel }. Returns a GeoJSON FeatureCollection with three predicted perimeter polygons: t+30min, t+60min, t+120min.
+129. In the FireHawk module, add a 'Predict spread' button. Call the prediction API with current conditions. Render the three predicted perimeters as orange polygons of increasing opacity (30min = darkest, 120min = lightest).
+130. Auto-refresh the prediction every 5 minutes using the latest wind readings and updated fire perimeter.
+Expected result
+The incident commander can see where the fire is predicted to be in 30, 60, and 120 minutes under current wind conditions, enabling proactive crew deployment and defensive line planning.
+
+
+4.4  External System Integrations
+Why
+The app does not exist in isolation. Farmers use farm management software. Fire brigades have dispatch and incident command systems. Connecting AeroCommand to these systems eliminates double data entry and makes the drone data immediately actionable.
+What to build
+* Farm management API integration: export NDVI and moisture data to John Deere Operations Center or Climate FieldView
+* Emergency dispatch integration: push incident data (survivor pins, fire perimeter) to CAD (Computer Aided Dispatch) systems via standard API
+* Public API: a documented REST API that allows any external system to pull AeroCommand mission data
+* Webhook support: notify external systems of key events (mission complete, survivor detected, fire perimeter updated)
+How to build it — step by step
+131. Build a Integrations section in the web dashboard settings. For each integration (John Deere, CAD), provide an OAuth connection flow or API key input.
+132. John Deere integration: use the John Deere Operations Center API to push field boundaries and prescription maps. Map AeroCommand field zones to JD field records. Send NDVI data as a prescription map.
+133. CAD integration: use NIEM-compliant UCORE XML or a REST API (if the CAD system supports it) to push incident records. Include: incident ID, location, survivor pins as GPS coordinates, fire perimeter as GeoJSON.
+134. Public API: document all existing backend API endpoints with OpenAPI/Swagger. Add API key authentication. Publish the documentation at docs.aerocommand.app.
+135. Webhooks: allow organisations to register webhook URLs in the dashboard. When key events occur (survivor_detected, mission_complete, fire_perimeter_updated), POST a JSON payload to the registered URL.
+Expected result
+AeroCommand data flows automatically into the tools the teams already use. No manual data transfer is needed. External systems can also subscribe to AeroCommand events via webhooks.
+
+
+4.5  Field Testing Protocol
+Why
+Software built without real-world drone testing will have critical bugs when used in the field. Each drone type has different environmental conditions, user skill levels, and hardware quirks. Structured field testing catches these before deployment.
+What to build — testing plan
+
+
+Test Phase
+	What to test and validate
+	AgroScan — Farm test
+	Connect to agricultural drone on a real farm. Verify NDVI overlay accuracy against a reference handheld sensor. Test mission planning on a real field boundary. Verify offline tile download and map accuracy. Test session logging and report generation.
+	RescueEye — Simulated rescue
+	Connect to rescue drone over a simulated disaster area (e.g. a building site with thermal manikins representing survivors). Verify thermal detection AI detects manikins. Test team coordination with 3 devices on the same incident. Verify GPS accuracy of survivor pins.
+	FireHawk — Fire simulation
+	Coordinate with a controlled burn exercise. Connect to fire drone. Verify fire perimeter detection against ground truth. Test safe corridor routing. Verify incident commander web dashboard receives live video and map data. Test fire spread prediction against actual fire movement.
+	Multi-drone test
+	Connect 2+ drones simultaneously. Verify each drone's telemetry remains separate. Test sector assignment and parallel mission upload. Verify all drones visible on map simultaneously.
+	Offline test
+	Fly all three drone types in an area with no mobile network. Verify all data is logged locally. Re-connect to Wi-Fi. Verify all data syncs correctly to cloud with no data loss.
+	Load and battery test
+	Run the app continuously for a 4-hour field session. Monitor memory usage, CPU load, and battery drain on the control device. Identify and fix any memory leaks or excessive battery usage.
+	
+
+________________
+
+
+Complete Roadmap Summary
+
+
+The table below shows every major deliverable across all four phases, with the responsible area and expected completion month.
+
+
+Month
+	Area
+	Deliverable
+	Phase
+	1
+	Setup
+	Project scaffolding, repo, TypeScript, folder structure, CI/CD pipeline
+	Phase 1
+	1
+	Connection
+	Drone auto-detection: MAVLink listener, profile config, UI module switcher
+	Phase 1
+	2
+	Map
+	Mapbox integration, live drone position marker, flight path trail
+	Phase 1
+	2
+	Map
+	Offline tile download and management
+	Phase 1
+	2
+	Telemetry
+	Telemetry bar: battery, altitude, speed, GPS, flight mode — all drones
+	Phase 1
+	3
+	Safety
+	RTH, emergency stop, hold position, confirmation dialogs, geofence
+	Phase 1
+	3
+	Safety
+	Low-battery auto-RTH, configurable threshold
+	Phase 1
+	3
+	Data
+	SQLite local logging: sessions, GPS tracks, sensor readings
+	Phase 1
+	3
+	Data
+	Session list screen with GPS track replay
+	Phase 1
+	4
+	AgroScan
+	NDVI map overlay from multispectral sensor stream
+	Phase 2
+	4
+	AgroScan
+	Soil moisture sensor parsing and zone mapping
+	Phase 2
+	5
+	AgroScan
+	Irrigation zone drawing, per-zone moisture alerts
+	Phase 2
+	5
+	AgroScan
+	Spray/seed mission planning: field boundary drawing, grid generator
+	Phase 2
+	5
+	AgroScan
+	Mission upload to drone via MAVLink, live waypoint progress
+	Phase 2
+	5
+	RescueEye
+	Live camera feed: RGB and thermal RTSP streams
+	Phase 2
+	6
+	RescueEye
+	TensorFlow Lite thermal survivor detection with alerts
+	Phase 2
+	6
+	RescueEye
+	Survivor pin drop and sharing
+	Phase 2
+	6
+	RescueEye
+	Ground team coordination map, search grid, team positions
+	Phase 2
+	6
+	FireHawk
+	Live fire perimeter tracking from thermal analysis
+	Phase 2
+	6
+	FireHawk
+	Fire spread history layers (perimeter snapshots)
+	Phase 2
+	6
+	FireHawk
+	Safe corridor routing with threat alerts
+	Phase 2
+	6
+	FireHawk
+	Incident commander live video and map feed (WebRTC)
+	Phase 2
+	7
+	Backend
+	python API: sessions, missions, sensor data, team endpoints
+	Phase 3
+	7
+	Backend
+	PostgreSQL + PostGIS database schema and queries
+	Phase 3
+	7
+	Backend
+	WebSocket server for real-time team coordination
+	Phase 3
+	8
+	Web Dashboard
+	Firebase auth, mission archive, session detail with charts
+	Phase 3
+	8
+	Web Dashboard
+	Live monitoring view: real-time telemetry and drone map
+	Phase 3
+	8
+	Reports
+	Automated PDF report generation: agricultural, rescue, fire
+	Phase 3
+	9
+	Sync
+	Offline sync queue: background sync, conflict resolution, status indicator
+	Phase 3
+	9
+	AI
+	Refined TensorFlow Lite models for survivor and crop stress detection
+	Phase 3
+	10
+	Multi-drone
+	Multi-drone connection: parallel MAVLink streams, drone switcher UI
+	Phase 4
+	10
+	Multi-drone
+	Sector assignment and parallel mission upload to multiple drones
+	Phase 4
+	11
+	3D
+	Photogrammetry scan mission, photo collection, ODM processing
+	Phase 4
+	11
+	3D
+	3D point cloud viewer in app and web dashboard
+	Phase 4
+	11
+	Fire AI
+	Rothermel fire spread prediction model and API
+	Phase 4
+	12
+	Integrations
+	John Deere Operations Center API integration
+	Phase 4
+	12
+	Integrations
+	CAD system integration, public API, webhooks
+	Phase 4
+	12
+	Testing
+	Field testing: AgroScan farm test, RescueEye rescue simulation
+	Phase 4
+	12
+	Testing
+	Field testing: FireHawk controlled burn, multi-drone, offline, load
+	Phase 4
+	
+
+________________
+
+
+Appendix — Key Technical Decisions
+
+
+A. Why React Native over a native app?
+Building separate iOS and Android apps in Swift/Kotlin would double development time and cost. React Native with Expo allows one codebase to deploy to both platforms. The drone comms, map, and AI features that require native modules are handled by well-maintained libraries (rnmapbox, react-native-fast-tflite, react-native-udp). The slight performance trade-off versus native is not measurable in the context of a drone control interface.
+B. Why MAVLink over a proprietary protocol?
+MAVLink is the open-source drone communication protocol used by ArduPilot, PX4, and the majority of professional drone hardware. It is battle-tested, extensively documented, and has libraries in every language. Building on MAVLink means AeroCommand can work with a wide range of drone hardware without custom firmware — including future drones the team has not yet designed. If the drones use DJI hardware, the DJI Mobile SDK provides a higher-level abstraction over the same concepts.
+C. Why Mapbox over Google Maps?
+Mapbox is the only major mapping platform with full offline vector tile support on mobile. In the field scenarios this app is designed for (farms, disaster zones, fire sites), there is frequently no internet connection. Mapbox allows the user to download map tiles before a mission and use them offline. Google Maps does not support this use case on mobile at the tile level.
+D. Why TensorFlow Lite for on-device AI?
+Sending thermal images to a cloud API for analysis introduces latency (1-5 seconds) and requires a network connection. In a rescue scenario, detecting a survivor 3 seconds later could matter. TensorFlow Lite runs the model directly on the device with inference times under 100ms, with no network required. The trade-off is that the model must be smaller (under 20MB) — fine for a focused detection task like thermal human body recognition.
+E. Team structure recommendation
+
+
+Role
+	Responsibilities
+	Lead Mobile Developer (React Native)
+	Phases 1 and 2: connection layer, MAVLink parser, map module, all three drone UI modules, telemetry, safety
+	Mobile Developer (React Native)
+	Phases 2 and 3: AgroScan sensor tools, RescueEye team coordination, offline sync, session management
+	Backend Developer (python)
+	Phases 3 and 4: API, WebSocket server, database, report generation, integrations
+	Web Frontend Developer (React)
+	Phase 3: web dashboard, live monitoring view, session replay, report viewer
+	ML / AI Engineer
+	Phases 3 and 4: TFLite model training, fire spread prediction model, photogrammetry pipeline
+	QA / Field Tester
+	Phase 4: coordinating and running all field tests, writing test reports, regression testing
+	Product / Domain Expert
+	All phases: liaison with agricultural clients, fire brigade, and rescue organisations — validating requirements
+	
+
+End of document — AeroCommand Complete Build Plan v1.0
