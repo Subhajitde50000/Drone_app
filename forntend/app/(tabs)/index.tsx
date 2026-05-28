@@ -1,98 +1,254 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ComponentProps } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
+import { InfoCard } from '@/components/ui/info-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { useThemeColor } from '@/hooks/use-theme-color';
 
-export default function HomeScreen() {
+type ActionButtonProps = {
+  label: string;
+  icon: ComponentProps<typeof MaterialIcons>['name'];
+  backgroundColor: string;
+  textColor: string;
+  iconColor?: string;
+  borderColor?: string;
+};
+
+function ActionButton({
+  label,
+  icon,
+  backgroundColor,
+  textColor,
+  iconColor,
+  borderColor,
+}: ActionButtonProps) {
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <Pressable
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.actionButton,
+        {
+          backgroundColor,
+          borderColor: borderColor ?? backgroundColor,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}>
+      <MaterialIcons name={icon} size={20} color={iconColor ?? textColor} />
+      <ThemedText style={[styles.actionLabel, { color: textColor }]}>{label}</ThemedText>
+    </Pressable>
+  );
+}
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+type ControlButtonProps = {
+  label: string;
+  icon: ComponentProps<typeof MaterialIcons>['name'];
+};
+
+function ControlButton({ label, icon }: ControlButtonProps) {
+  const surface = useThemeColor({ light: '#EEF3F7', dark: '#1F2328' }, 'background');
+  const borderColor = useThemeColor({ light: '#E2E8F0', dark: '#2A2F36' }, 'background');
+  const muted = useThemeColor({ light: '#5B6470', dark: '#9BA1A6' }, 'text');
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.controlButton,
+        { backgroundColor: surface, borderColor, opacity: pressed ? 0.8 : 1 },
+      ]}>
+      <MaterialIcons name={icon} size={18} color={muted} />
+      <ThemedText style={styles.controlLabel}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+export default function ControlScreen() {
+  const accent = useThemeColor({ light: '#0A7EA4', dark: '#7CD4F7' }, 'tint');
+  const danger = useThemeColor({ light: '#D14343', dark: '#FF7A7A' }, 'tint');
+  const muted = useThemeColor({ light: '#5B6470', dark: '#9BA1A6' }, 'text');
+  const surface = useThemeColor({ light: '#EEF3F7', dark: '#1F2328' }, 'background');
+
+  return (
+    <ThemedView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <ThemedText type="title">DJI Drone Control</ThemedText>
+          <ThemedText style={[styles.subtitle, { color: muted }]}>
+            Connected • Mavic Air 2 • 2.4 km
+          </ThemedText>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <ThemedText type="subtitle">Flight Status</ThemedText>
+          <View style={[styles.statusBadge, { backgroundColor: accent }]}>
+            <ThemedText style={styles.statusText}>In Flight</ThemedText>
+          </View>
+        </View>
+
+        <View style={styles.cardGrid}>
+          <InfoCard label="Battery" value="82%" helper="18 min left" icon="battery-full" />
+          <InfoCard label="Altitude" value="64 m" helper="Max 120 m" icon="height" />
+          <InfoCard label="Speed" value="12.4 m/s" helper="Wind 4 m/s" icon="speed" />
+          <InfoCard label="GPS" value="18 sats" helper="Signal strong" icon="gps-fixed" />
+        </View>
+
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          Quick Actions
         </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
+        <View style={styles.actionRow}>
+          <ActionButton
+            label="Take Off"
+            icon="flight-takeoff"
+            backgroundColor={accent}
+            textColor="#FFFFFF"
+          />
+          <ActionButton
+            label="Land"
+            icon="flight-land"
+            backgroundColor={danger}
+            textColor="#FFFFFF"
+          />
+          <ActionButton
+            label="Return Home"
+            icon="home"
+            backgroundColor={surface}
+            textColor={accent}
+            iconColor={accent}
+            borderColor={accent}
+          />
+        </View>
+
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          Manual Controls
         </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <View style={styles.controlGrid}>
+          <ControlButton label="Forward" icon="north" />
+          <ControlButton label="Up" icon="arrow-upward" />
+          <ControlButton label="Back" icon="south" />
+          <ControlButton label="Left" icon="west" />
+          <ControlButton label="Hover" icon="pause" />
+          <ControlButton label="Right" icon="east" />
+          <ControlButton label="Rotate L" icon="rotate-left" />
+          <ControlButton label="Descend" icon="arrow-downward" />
+          <ControlButton label="Rotate R" icon="rotate-right" />
+        </View>
+
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          Flight Modes
+        </ThemedText>
+        <View style={styles.modeRow}>
+          <View style={[styles.modePill, { backgroundColor: accent }]}>
+            <ThemedText style={styles.modeTextActive}>Normal</ThemedText>
+          </View>
+          <View style={[styles.modePill, { backgroundColor: surface, borderColor: accent }]}>
+            <ThemedText style={[styles.modeText, { color: accent }]}>Cine</ThemedText>
+          </View>
+          <View style={[styles.modePill, { backgroundColor: surface, borderColor: accent }]}>
+            <ThemedText style={[styles.modeText, { color: accent }]}>Sport</ThemedText>
+          </View>
+        </View>
+      </ScrollView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  header: {
+    gap: 6,
+    marginBottom: 16,
+  },
+  subtitle: {
+    fontSize: 14,
+  },
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  statusText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cardGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  sectionTitle: {
+    marginTop: 24,
+    marginBottom: 12,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  actionButton: {
+    flex: 1,
+    minWidth: 140,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+  },
+  actionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  controlGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  controlButton: {
+    flexBasis: '30%',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    gap: 6,
+  },
+  controlLabel: {
+    fontSize: 12,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modePill: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  modeTextActive: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modeText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
