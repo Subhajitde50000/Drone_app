@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "fontend",
-    "slug": "fontend",
+    "name": "forntend",
+    "slug": "forntend",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "fontend",
+    "scheme": "forntend",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
