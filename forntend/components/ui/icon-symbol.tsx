@@ -21,6 +21,9 @@ const MAPPING = {
   airplane: 'flight',
   'camera.fill': 'photo-camera',
   'chart.bar': 'bar-chart',
+  'square.grid.2x2.fill': 'apps',
+  'map.fill': 'map',
+  sparkles: 'auto-awesome',
 } as IconMapping;
 
 /**
